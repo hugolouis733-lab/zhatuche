@@ -1,0 +1,876 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>通州区扬尘治理执法系统</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body {
+font-family: 'Noto Sans SC', sans-serif;
+background-color: #f0f2f5;
+-webkit-tap-highlight-color: transparent;
+color: #333;
+}
+
+/* 顶部标题栏背景图 - 渣土车主题 */
+.header-bg {
+background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20" preserveAspectRatio="none"><defs><linearGradient id="truckGradient" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:rgb(29,78,216);stop-opacity:1" /><stop offset="100%" style="stop-color:rgb(59,130,246);stop-opacity:1" /></linearGradient></defs><path fill="url(%23truckGradient)" d="M0 0 L100 0 L100 20 L0 20 Z" /><path fill="rgba(255,255,255,0.1)" d="M10 15 L20 15 L25 10 L35 10 L40 15 L50 15 L55 10 L65 10 L70 15 L80 15 L85 10 L95 10 Z" /></svg>');
+background-size: cover;
+background-position: center;
+background-repeat: no-repeat;
+position: relative;
+overflow: hidden;
+}
+.header-bg::before {
+content: '';
+position: absolute;
+top: 0; left: 0; right: 0; bottom: 0;
+background: linear-gradient(to right, rgba(29, 78, 216, 0.9), rgba(59, 130, 246, 0.9));
+z-index: 1;
+}
+.header-bg > * {
+position: relative;
+z-index: 2;
+}
+
+/* Card 样式 */
+.card {
+background-color: #ffffff;
+border-radius: 12px;
+box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+border: 1px solid #e0e0e0;
+}
+
+/* 输入框样式 */
+input[type="text"], input[type="number"], input[type="datetime-local"], select {
+border-radius: 8px;
+border: 1px solid #d1d5db;
+padding: 12px 16px;
+font-size: 16px;
+background-color: #f9fafb;
+transition: all 0.2s ease-in-out;
+}
+input[type="text"]:focus, input[type="number"]:focus, input[type="datetime-local"]:focus, select:focus {
+border-color: #3b82f6;
+box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+outline: none;
+background-color: #ffffff;
+}
+
+/* Checkbox 按钮 */
+.checkbox-btn input:checked + div {
+background-color: #10b981; /* 绿色 */
+color: white;
+border-color: #059669;
+box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.4);
+}
+.checkbox-btn div {
+border: 1px solid #d1d5db;
+border-radius: 8px;
+padding: 10px 12px;
+text-align: center;
+font-weight: 500;
+background-color: #f9fafb;
+color: #4b5563;
+transition: all 0.2s ease-in-out;
+}
+.checkbox-btn div:hover {
+background-color: #e5e7eb;
+border-color: #9ca3af;
+}
+
+/* 底部导航栏 */
+.nav-item {
+transition: color 0.2s ease-in-out, transform 0.2s ease-in-out;
+border-radius: 8px;
+}
+.nav-item:active {
+transform: scale(0.95);
+}
+.nav-item.active { color: #2563eb; }
+.nav-item.inactive { color: #9ca3af; }
+
+/* 提交按钮 */
+.btn-primary {
+background: linear-gradient(to right, #10b981, #059669); /* 绿色渐变 */
+color: white;
+font-weight: 700;
+border-radius: 12px;
+padding: 16px 24px;
+font-size: 1.25rem;
+box-shadow: 0 5px 15px rgba(16, 185, 129, 0.4);
+transition: all 0.2s ease-in-out;
+}
+.btn-primary:hover:not(:disabled) {
+box-shadow: 0 8px 20px rgba(16, 185, 129, 0.6);
+transform: translateY(-2px);
+}
+.btn-primary:active:not(:disabled) {
+transform: translateY(0);
+box-shadow: 0 3px 10px rgba(16, 185, 129, 0.4);
+}
+.btn-primary:disabled {
+opacity: 0.6;
+cursor: not-allowed;
+}
+.btn-secondary {
+background-color: #e5e7eb;
+color: #4b5563;
+border-radius: 12px;
+font-weight: 700;
+padding: 12px 20px;
+font-size: 1.125rem;
+transition: all 0.2s ease-in-out;
+}
+.btn-secondary:hover { background-color: #d1d5db; }
+
+/* 动画 */
+.animate-fade-in { animation: fadeIn 0.5s ease-out; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+/* 自定义渣土车Loading动画 */
+.truck-loader {
+display: inline-block;
+width: 24px;
+height: 24px;
+background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6"><path d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>');
+background-size: contain;
+background-repeat: no-repeat;
+animation: truckMove 1.5s infinite linear;
+filter: invert(1); /* 白色 */
+}
+.truck-loader-container { width: 24px; height: 24px; }
+.truck-loader-container:not(.truck-loader) { display: none; }
+
+/* icon for nav bar */
+.nav-icon {
+width: 24px; height: 24px;
+fill: currentColor;
+}
+</style>
+</head>
+<body class="pb-24">
+
+<div class="header-bg text-white p-4 shadow-md sticky top-0 z-50">
+<h1 class="text-xl font-bold text-center tracking-wide">通州区扬尘治理执法系统</h1>
+</div>
+
+<div class="max-w-xl mx-auto p-4">
+
+<div id="view-entry" class="block animate-fade-in">
+
+<div class="card p-5 mb-6">
+<form id="enforceForm" class="space-y-6">
+
+<input type="hidden" id="current_case_id" value="">
+
+<div id="case_status_display" class="bg-blue-50 text-blue-800 p-3 rounded-lg text-center font-medium hidden border border-blue-200">
+<span class="font-bold text-base" id="case_action_type">新建工单</span>
+<button type="button" onclick="resetForm(true)" class="ml-3 text-sm text-blue-600 hover:text-blue-700 active:scale-95 transition-all underline">取消修改</button>
+</div>
+
+<div>
+<label class="block text-sm font-medium text-gray-700 mb-2 flex items-center">
+<svg class="nav-icon mr-2 text-blue-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15H9V7h2v10zm4 0h-2V7h2v10z"></path></svg>
+执法时间 <span class="text-red-500 ml-1">*</span>
+</label>
+<input type="datetime-local" id="enforcement_time" required class="w-full">
+</div>
+
+<div>
+<label class="block text-sm font-medium text-gray-700 mb-2 flex items-center">
+<svg class="nav-icon mr-2 text-blue-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2L4 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-8-3zm-1 10H8V7h2v5zm4 0h-2V7h2v5z"></path></svg>
+属地 (街道/乡镇) <span class="text-red-500 ml-1">*</span>
+</label>
+<select id="territory" required class="w-full appearance-none pr-8">
+<option value="">-- 请点击选择 --</option>
+<optgroup label="街道">
+<option>中仓街道</option><option>新华街道</option><option>北苑街道</option>
+<option>玉桥街道</option><option>潞源街道</option><option>通运街道</option>
+<option>文景街道</option><option>九棵树街道</option><option>临河里街道</option>
+<option>杨庄街道</option><option>潞邑街道</option>
+</optgroup>
+<optgroup label="乡镇">
+<option>宋庄镇</option><option>张家湾镇</option><option>漷县镇</option>
+<option>马驹桥镇</option><option>西集镇</option><option>台湖镇</option>
+<option>永乐店镇</option><option>潞城镇</option><option>永顺镇</option>
+<option>梨园镇</option><option>于家务回族乡</option>
+</optgroup>
+</select>
+</div>
+
+<div>
+<label class="block text-sm font-medium text-gray-700 mb-2 flex items-center">
+<svg class="nav-icon mr-2 text-blue-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17 1H7c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2zm-2 19H9V4h6v16zm-4-1h2V5h-2v14z"></path></svg>
+工程项目名称/车牌号 <span class="text-red-500 ml-1">*</span>
+</label>
+<input type="text" id="project_name" placeholder="输入项目全称或车牌号" required class="w-full">
+</div>
+
+<div>
+<label class="block text-sm font-medium text-gray-700 mb-2 flex items-center">
+<svg class="nav-icon mr-2 text-blue-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"></path></svg>
+检查人员姓名 <span class="text-red-500 ml-1">*</span>
+</label>
+<input type="text" id="inspector_name" placeholder="您的姓名/工号" required class="w-full">
+</div>
+
+<div>
+<label class="block text-sm font-medium text-gray-700 mb-2 flex items-center">
+<svg class="nav-icon mr-2 text-blue-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"></path></svg>
+违法行为 (可多选) <span class="text-red-500 ml-1">*</span>
+</label>
+<div class="grid grid-cols-2 sm:grid-cols-3 gap-3" id="behavior_container">
+</div>
+</div>
+
+<div>
+<label class="block text-sm font-medium text-gray-700 mb-2 flex items-center">
+<svg class="nav-icon mr-2 text-blue-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 12c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-10C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"></path></svg>
+移送/协同部门 (可多选)
+</label>
+<div class="grid grid-cols-3 gap-2" id="dept_container">
+</div>
+</div>
+
+<div>
+<label class="block text-sm font-medium text-gray-700 mb-2 flex items-center">
+<svg class="nav-icon mr-2 text-blue-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2V7zm0 8h2v2h-2v-2z"></path></svg>
+拟处罚金 (元) - <span class="text-gray-500 ml-1">现场可不填</span>
+</label>
+<input type="number" id="proposed_fine" placeholder="0" class="w-full">
+</div>
+
+<button type="submit" id="submitBtn" class="w-full btn-primary mt-6 flex justify-center items-center">
+<span class="truck-loader-container mr-3"></span>
+<span id="submitBtnText">提交保存 (新建工单)</span>
+</button>
+
+</form>
+
+<div id="statusMsg" class="hidden mt-4 p-3 rounded-lg text-center font-bold"></div>
+</div>
+
+<p class="text-center text-gray-400 text-xs mt-6">通州区相关部门内部使用</p>
+</div>
+
+<div id="view-manage" class="hidden animate-fade-in">
+
+<div id="view-cockpit" class="card p-4 mb-4">
+<h3 class="font-bold text-xl text-blue-700 mb-4 border-b pb-2 flex items-center">
+<svg class="nav-icon mr-2" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M10 17H8V7h2v10zm6-7h-2V7h2v3zm2 4h-2v-3h2v3zM5 22h14a2 2 0 002-2V4a2 2 0 00-2-2H5a2 2 0 00-2 2v16a2 2 0 002 2z"></path></svg>
+领导驾驶舱 <span id="cockpit_time_frame" class="ml-2 text-sm text-gray-500 font-normal">（近7天数据）</span>
+</h3>
+
+<div id="cockpit_summary" class="grid grid-cols-2 gap-3 mb-4">
+<div class="card p-3 border-l-4 border-blue-500 bg-blue-50">
+<p class="text-gray-500 text-xs uppercase font-semibold">累计工单 (7天)</p>
+<p class="text-3xl font-bold text-gray-800 mt-1" id="cockpit_total_cases">0</p>
+</div>
+<div class="card p-3 border-l-4 border-green-500 bg-green-50">
+<p class="text-gray-500 text-xs uppercase font-semibold">拟处罚金额 (7天)</p>
+<p class="text-2xl font-bold text-gray-800 mt-1" id="cockpit_total_fines">0</p>
+</div>
+</div>
+
+<div class="card p-4">
+<h4 class="font-bold text-gray-800 mb-4 text-sm border-b pb-2"> 属地问题数排名 (TOP 5)</h4>
+<div class="h-56" id="cockpit_chart_wrapper">
+<canvas id="cockpitChartTerritory"></canvas>
+</div>
+<div id="cockpit_error_msg" class="text-center text-red-600 p-2 font-bold hidden"></div>
+</div>
+</div>
+<div class="card p-4 mb-4">
+<div class="flex items-center justify-between mb-3">
+<h3 class="font-bold text-lg text-gray-800 flex items-center">
+<svg class="nav-icon mr-2 text-blue-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 15c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm0-8c-2.76 0-5 2.24-5 5h2c0-1.66 1.34-3 3-3s3 1.34 3 3h2c0-2.76-2.24-5-5-5z"></path></svg>
+统计分析
+</h3>
+<span class="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">用于生成日报</span>
+</div>
+<div class="flex space-x-2 mb-4">
+<input type="date" id="date_start" class="w-1/2 p-2 border rounded bg-gray-50 text-sm">
+<input type="date" id="date_end" class="w-1/2 p-2 border rounded bg-gray-50 text-sm">
+</div>
+<div class="flex space-x-3">
+<button onclick="loadStats()" class="flex-1 btn-primary py-2.5 shadow-md hover:shadow-lg text-sm">
+<svg class="w-4 h-4 mr-1 inline-block" fill="currentColor" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5a6.5 6.5 0 10-6.5 6.5c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"></path></svg>
+查询统计
+</button>
+<button onclick="exportToExcel()" class="flex-1 btn-secondary py-2.5 shadow-md hover:shadow-lg text-sm">
+<svg class="w-4 h-4 mr-1 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+导出表格
+</button>
+</div>
+</div>
+
+<div id="stats_dashboard">
+
+<div id="stats_summary" class="grid grid-cols-2 gap-3 mb-4 hidden">
+<div class="card p-4 border-l-4 border-blue-500">
+<p class="text-gray-500 text-xs uppercase font-semibold">案件总数 (定制)</p>
+<div class="flex items-end mt-1">
+<p class="text-3xl font-bold text-gray-800" id="stat_total_count">0</p>
+<span class="text-xs text-gray-500 mb-1 ml-1">起</span>
+</div>
+</div>
+<div class="card p-4 border-l-4 border-red-500">
+<p class="text-gray-500 text-xs uppercase font-semibold">拟处罚金额 (定制)</p>
+<div class="flex items-end mt-1">
+<p class="text-2xl font-bold text-gray-800" id="stat_total_fine">0</p>
+<span class="text-xs text-gray-500 mb-1 ml-1">元</span>
+</div>
+</div>
+</div>
+
+<div id="chart_container_territory" class="card p-4 mb-4 hidden">
+<h4 class="font-bold text-gray-800 mb-4 text-sm border-b pb-2"> 属地问题排名 (Top 5)</h4>
+<div class="h-48" id="chart_wrapper_territory">
+<canvas id="chartTerritory"></canvas>
+</div>
+</div>
+
+<div id="chart_container_behavior" class="card p-4 mb-20 hidden">
+<h4 class="font-bold text-gray-800 mb-4 text-sm border-b pb-2"> 违法行为类型分布</h4>
+<div class="h-64" id="chart_wrapper_behavior">
+<canvas id="chartBehavior"></canvas>
+</div>
+</div>
+
+<div id="stats_error_msg" class="text-center text-red-600 p-4 font-bold hidden"></div>
+</div>
+
+<div class="card p-4 mb-4">
+<h3 class="font-bold text-lg text-gray-800 mb-3 border-b pb-2 flex items-center">
+<svg class="nav-icon mr-2 text-blue-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+近期执法工单
+</h3>
+<div id="recent_cases_list" class="space-y-3">
+<p class="text-center text-gray-500 text-sm" id="case_loading_msg">加载中...</p>
+</div>
+</div>
+
+</div>
+
+</div>
+
+<div class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-lg z-50 pb-safe">
+<div class="flex justify-around items-center h-16">
+<div onclick="switchTab('entry')" id="nav-entry" class="nav-item active flex flex-col items-center justify-center w-full h-full cursor-pointer">
+<svg class="nav-icon mb-1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+<span class="text-xs font-medium">数据录入</span>
+</div>
+<div onclick="switchTab('manage')" id="nav-manage" class="nav-item inactive flex flex-col items-center justify-center w-full h-full cursor-pointer">
+<svg class="nav-icon mb-1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+<span class="text-xs font-medium">工单管理</span>
+</div>
+</div>
+</div>
+
+<script>
+// ================= 配置区域 =================
+// 请替换为您的 Supabase 项目信息
+const SUPABASE_URL = 'https://vujifzsjksqnslgynaak.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ1amlmenNqa3NxbnNsZ3luYWFrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM4NjEwNDMsImV4cCI6MjA3OTQzNzA0M30.nvOysOUAHCbZyXmQOfI0ADMGWgLlYxCRqytxJO0b0IY';
+
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const TABLE_NAME = 'enforcement_records';
+
+// 数据字典 (已更新：保留“车辆未备案”和“其他违法行为”)
+const illegalBehaviorsList = [
+"土方未覆盖", "路面未硬化", "车辆冲洗设施缺失",
+"车辆带泥上路", "未安装视频监控", "建筑垃圾未清运",
+"拆除作业未喷淋", "露天切割无降尘", "物料堆放混乱",
+"裸露地面未绿化", "运渣车密闭不严", "道路积尘严重",
+"车辆未备案",
+"其他违法行为"
+];
+
+const deptList = [
+"住建委", "城管委", "交通支队",
+"交通委", "公安局", "生态环境局",
+"水务局", "园林绿化局", "其他部门"
+];
+
+let chartTerritoryInstance = null;
+let chartBehaviorInstance = null;
+let chartCockpitInstance = null;
+let cachedData = [];
+
+// ================= 辅助函数 =================
+
+const formatTime = (isoString) => {
+if (!isoString) return 'N/A';
+const date = new Date(isoString);
+return date.toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+};
+
+function renderCheckboxes(list, containerId, name) {
+const container = document.getElementById(containerId);
+container.innerHTML = '';
+list.forEach(item => {
+const label = document.createElement('label');
+label.className = 'cursor-pointer checkbox-btn relative h-full';
+label.innerHTML = `
+<input type="checkbox" name="${name}" value="${item}" class="hidden">
+<div class="border rounded-lg p-3 text-center text-sm font-medium hover:bg-gray-50 transition-all h-full flex items-center justify-center bg-white text-gray-600 select-none">
+${item}
+</div>
+`;
+container.appendChild(label);
+});
+}
+
+const setNow = () => {
+const now = new Date();
+now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+const nowISO = now.toISOString();
+
+document.getElementById('enforcement_time').value = nowISO.slice(0,16);
+
+const today = nowISO.slice(0,10);
+const dateStart = document.getElementById('date_start');
+const dateEnd = document.getElementById('date_end');
+if (!dateStart.value) dateStart.value = today;
+if (!dateEnd.value) dateEnd.value = today;
+}
+
+/**
+* 重置表单到初始状态（新建工单）
+* @param {boolean} fullReset - 是否为完整重置（用于取消修改或新建成功后）
+*/
+function resetForm(fullReset = false) {
+document.getElementById('enforceForm').reset();
+setNow();
+document.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+
+if (fullReset) {
+document.getElementById('current_case_id').value = '';
+document.getElementById('submitBtnText').innerText = '提交保存 (新建工单)';
+document.getElementById('case_status_display').classList.add('hidden');
+}
+document.getElementById('statusMsg').classList.add('hidden');
+
+const btn = document.getElementById('submitBtn');
+const loader = btn.querySelector('.truck-loader-container');
+btn.disabled = false;
+loader.classList.remove('truck-loader');
+loader.classList.add('truck-loader-container');
+}
+
+// 初始化渲染
+renderCheckboxes(illegalBehaviorsList, 'behavior_container', 'behaviors');
+renderCheckboxes(deptList, 'dept_container', 'depts');
+setNow();
+
+// ================= 页面切换逻辑 (不变) =================
+
+function switchTab(tab) {
+const entryView = document.getElementById('view-entry');
+const manageView = document.getElementById('view-manage');
+const navEntry = document.getElementById('nav-entry');
+const navManage = document.getElementById('nav-manage');
+
+if (tab === 'entry') {
+entryView.classList.remove('hidden');
+manageView.classList.add('hidden');
+navEntry.classList.add('active'); navEntry.classList.remove('inactive');
+navManage.classList.remove('active'); navManage.classList.add('inactive');
+} else {
+entryView.classList.add('hidden');
+manageView.classList.remove('hidden');
+navEntry.classList.remove('active'); navEntry.classList.add('inactive');
+navManage.classList.add('active'); navManage.classList.add('inactive');
+
+// 加载管理页面的数据
+loadRecentCases();
+loadCockpitData();
+
+// 重置统计视图
+document.getElementById('stats_summary').classList.add('hidden');
+document.getElementById('chart_container_territory').classList.add('hidden');
+document.getElementById('chart_container_behavior').classList.add('hidden');
+}
+}
+
+// 初始页面加载时切换到录入页
+document.addEventListener('DOMContentLoaded', () => {
+resetForm(true); // 初始加载时进行完整重置
+switchTab('entry');
+loadRecentCases(); // 预加载一次最近工单
+});
+
+// ================= 数据提交 (新建/修改) (不变) =================
+document.getElementById('enforceForm').addEventListener('submit', async (e) => {
+e.preventDefault();
+const caseId = document.getElementById('current_case_id').value;
+const isUpdate = !!caseId;
+
+const btn = document.getElementById('submitBtn');
+const btnText = document.getElementById('submitBtnText');
+const msg = document.getElementById('statusMsg');
+const loader = btn.querySelector('.truck-loader-container');
+
+const behaviors = Array.from(document.querySelectorAll('input[name="behaviors"]:checked')).map(cb => cb.value);
+if (behaviors.length === 0) {
+alert("请至少选择一项违法行为");
+return;
+}
+if (!document.getElementById('inspector_name').value) {
+alert("请填写检查人员姓名");
+return;
+}
+
+// 锁定按钮和启动加载动画
+btn.disabled = true;
+const originalBtnText = btnText.innerText;
+btnText.innerText = '正在处理...';
+loader.classList.add('truck-loader');
+msg.classList.add('hidden');
+
+const formData = {
+enforcement_time: new Date(document.getElementById('enforcement_time').value).toISOString(),
+project_name: document.getElementById('project_name').value,
+territory: document.getElementById('territory').value,
+inspector_name: document.getElementById('inspector_name').value,
+proposed_fine: document.getElementById('proposed_fine').value ? Number(document.getElementById('proposed_fine').value) : null,
+illegal_behaviors: behaviors,
+transfer_dept: Array.from(document.querySelectorAll('input[name="depts"]:checked')).map(cb => cb.value)
+};
+
+let result, error;
+if (isUpdate) {
+({ data: result, error } = await supabase.from(TABLE_NAME).update(formData).eq('id', caseId).select());
+} else {
+({ data: result, error } = await supabase.from(TABLE_NAME).insert([formData]).select());
+}
+
+// --- 提交后的复原逻辑 ---
+
+if (error) {
+msg.innerHTML = ` ${isUpdate ? '更新' : '保存'}失败: ${error.message}`;
+msg.className = 'mt-4 p-3 rounded-lg text-center font-bold bg-red-100 text-red-700 block';
+} else {
+const newId = result[0].id;
+msg.innerHTML = isUpdate
+? ` 工单 #${newId} 更新成功！`
+: ` 工单 #${newId} 创建成功！工单号：${newId}。`;
+msg.className = 'mt-4 p-3 rounded-lg text-center font-bold bg-green-100 text-green-700 block';
+
+if (!isUpdate) {
+setTimeout(() => {
+resetForm(true);
+msg.classList.add('hidden');
+}, 3000);
+} else {
+setTimeout(() => {
+msg.classList.add('hidden');
+}, 1500);
+}
+
+loadRecentCases();
+loadCockpitData();
+}
+
+btn.disabled = false;
+btnText.innerText = isUpdate ? `提交更新 (工单 #${caseId})` : '提交保存 (新建工单)';
+loader.classList.remove('truck-loader');
+loader.classList.add('truck-loader-container');
+});
+
+
+// ================= 工单管理 (查看/修改) (不变) =================
+
+async function loadRecentCases() {
+const listContainer = document.getElementById('recent_cases_list');
+listContainer.innerHTML = '<p class="text-center text-blue-500 text-sm">正在加载...</p>';
+
+const { data, error } = await supabase
+.from(TABLE_NAME)
+.select('id, project_name, territory, proposed_fine, enforcement_time')
+.order('enforcement_time', { ascending: false })
+.limit(10);
+
+if (error) {
+listContainer.innerHTML = `<p class="text-center text-red-500 text-sm">加载工单失败: ${error.message}</p>`;
+return;
+}
+
+if (data.length === 0) { listContainer.innerHTML = `<p class="text-center text-gray-500 text-sm">暂无工单记录。</p>`; return; }
+
+listContainer.innerHTML = '';
+data.forEach(caseItem => {
+const fine = caseItem.proposed_fine ? `${caseItem.proposed_fine.toLocaleString()} 元` : '待补录';
+const fineClass = caseItem.proposed_fine ? 'text-green-600 font-bold' : 'text-yellow-600 font-medium';
+const div = document.createElement('div');
+div.className = 'p-3 border border-gray-200 rounded-lg shadow-sm bg-gray-50 flex justify-between items-center';
+div.innerHTML = `
+<div class="flex-1 min-w-0 mr-3">
+<p class="font-bold text-sm text-gray-800 truncate">#${caseItem.id} | ${caseItem.project_name}</p>
+<p class="text-xs text-gray-600 truncate mt-1">
+<span class="font-medium text-blue-600">${caseItem.territory}</span> | 罚金: <span class="${fineClass}">${fine}</span>
+</p>
+<p class="text-xs text-gray-400 mt-1">${formatTime(caseItem.enforcement_time)}</p>
+</div>
+<button onclick="editCase('${caseItem.id}')" class="bg-yellow-500 text-white text-xs px-3 py-1 rounded-full font-bold shadow hover:bg-yellow-600 transition flex-shrink-0 active:scale-95">
+修改/补录
+</button>
+`;
+listContainer.appendChild(div);
+});
+}
+
+async function editCase(caseId) {
+const { data, error } = await supabase
+.from(TABLE_NAME)
+.select('*')
+.eq('id', caseId)
+.single();
+
+if (error || !data) { alert('载入工单失败: ' + (error ? error.message : '未找到记录')); return; }
+
+resetForm(true);
+document.getElementById('current_case_id').value = caseId;
+
+const dateInput = document.getElementById('enforcement_time');
+const localTime = new Date(data.enforcement_time);
+localTime.setMinutes(localTime.getMinutes() - localTime.getTimezoneOffset());
+dateInput.value = localTime.toISOString().slice(0, 16);
+
+document.getElementById('territory').value = data.territory;
+document.getElementById('project_name').value = data.project_name;
+document.getElementById('inspector_name').value = data.inspector_name || '';
+document.getElementById('proposed_fine').value = data.proposed_fine || '';
+
+document.querySelectorAll('input[name="behaviors"]').forEach(cb => { cb.checked = data.illegal_behaviors && data.illegal_behaviors.includes(cb.value); });
+document.querySelectorAll('input[name="depts"]').forEach(cb => { cb.checked = data.transfer_dept && data.transfer_dept.includes(cb.value); });
+
+switchTab('entry');
+document.getElementById('submitBtnText').innerText = `提交更新 (工单 #${caseId})`;
+
+document.getElementById('case_status_display').classList.remove('hidden');
+document.getElementById('case_action_type').innerText = `修改工单 #${caseId}`;
+
+window.scrollTo(0, 0);
+}
+
+// ================= 领导驾驶舱功能 (不变) =================
+
+let chartCockpitTerritoryInstance = null;
+
+async function loadCockpitData() {
+const errorMsgEl = document.getElementById('cockpit_error_msg');
+const totalCasesEl = document.getElementById('cockpit_total_cases');
+const totalFinesEl = document.getElementById('cockpit_total_fines');
+
+errorMsgEl.classList.add('hidden');
+totalCasesEl.innerText = '...';
+totalFinesEl.innerText = '...';
+
+const endDate = new Date();
+const startDate = new Date();
+startDate.setDate(endDate.getDate() - 7);
+
+const startISO = startDate.toISOString();
+const endISO = endDate.toISOString();
+
+const { data, error } = await supabase
+.from(TABLE_NAME)
+.select('territory, proposed_fine')
+.gte('enforcement_time', startISO)
+.lte('enforcement_time', endISO);
+
+if (error) {
+errorMsgEl.innerHTML = ` 驾驶舱数据加载失败: ${error.message}`;
+errorMsgEl.classList.remove('hidden');
+totalCasesEl.innerText = 'N/A';
+totalFinesEl.innerText = 'N/A';
+if (chartCockpitTerritoryInstance) chartCockpitTerritoryInstance.destroy();
+return;
+}
+
+const totalCases = data.length;
+const totalFines = data.reduce((sum, item) => sum + Number(item.proposed_fine || 0), 0);
+
+const territoryMap = {};
+data.forEach(item => { territoryMap[item.territory] = (territoryMap[item.territory] || 0) + 1; });
+const sortedTerritory = Object.entries(territoryMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+totalCasesEl.innerText = totalCases;
+totalFinesEl.innerText = totalFines.toLocaleString();
+
+chartCockpitTerritoryInstance = renderCockpitChart('cockpitChartTerritory', sortedTerritory, chartCockpitTerritoryInstance);
+}
+
+function renderCockpitChart(id, dataEntries, instance) {
+if (instance) instance.destroy();
+
+const canvasWrapper = document.getElementById('cockpit_chart_wrapper');
+const newCanvas = document.createElement('canvas');
+newCanvas.id = id;
+canvasWrapper.innerHTML = '';
+canvasWrapper.appendChild(newCanvas);
+
+const ctx = newCanvas.getContext('2d');
+
+return new Chart(ctx, {
+type: 'bar',
+data: {
+labels: dataEntries.map(d => d[0]),
+datasets: [{
+label: '问题工单数',
+data: dataEntries.map(d => d[1]),
+backgroundColor: 'rgba(239, 68, 68, 0.9)',
+borderRadius: 6,
+barThickness: 24
+}]
+},
+options: {
+indexAxis: 'y',
+responsive: true,
+maintainAspectRatio: false,
+plugins: { legend: { display: false } },
+scales: {
+x: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { display: true, color: '#f3f4f6' } },
+y: { grid: { display: false } }
+}
+}
+});
+}
+
+// ================= 统计功能 (用户自定义时间) (不变) =================
+
+async function loadStats() {
+const errorMsgEl = document.getElementById('stats_error_msg');
+errorMsgEl.innerHTML = '正在加载数据...';
+errorMsgEl.classList.remove('hidden', 'text-red-600');
+errorMsgEl.classList.add('text-blue-500');
+
+document.getElementById('stats_summary').classList.add('hidden');
+document.getElementById('chart_container_territory').classList.add('hidden');
+document.getElementById('chart_container_behavior').classList.add('hidden');
+
+const startDate = document.getElementById('date_start').value;
+const endDate = document.getElementById('date_end').value;
+const startISO = new Date(startDate + 'T00:00:00').toISOString();
+const endISO = new Date(endDate + 'T23:59:59').toISOString();
+
+const { data, error } = await supabase
+.from(TABLE_NAME)
+.select('*')
+.gte('enforcement_time', startISO)
+.lte('enforcement_time', endISO);
+
+if (error) {
+errorMsgEl.classList.remove('text-blue-500');
+errorMsgEl.classList.add('text-red-600');
+errorMsgEl.innerHTML = ` 查询失败: ${error.message}`;
+return;
+}
+
+cachedData = data;
+errorMsgEl.classList.add('hidden');
+
+if (data.length === 0) {
+errorMsgEl.classList.remove('hidden', 'text-red-600');
+errorMsgEl.classList.add('text-gray-500');
+errorMsgEl.innerHTML = `所选日期范围内没有找到执法记录。`;
+return;
+}
+
+const totalFine = data.reduce((sum, item) => sum + Number(item.proposed_fine || 0), 0);
+document.getElementById('stat_total_count').innerText = data.length;
+document.getElementById('stat_total_fine').innerText = totalFine.toLocaleString();
+document.getElementById('stats_summary').classList.remove('hidden');
+
+const territoryMap = {};
+data.forEach(item => { territoryMap[item.territory] = (territoryMap[item.territory] || 0) + 1; });
+const sortedTerritory = Object.entries(territoryMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+const behaviorMap = {};
+data.forEach(item => {
+if(item.illegal_behaviors) item.illegal_behaviors.forEach(b => { behaviorMap[b] = (behaviorMap[b] || 0) + 1; });
+});
+const sortedBehavior = Object.entries(behaviorMap).sort((a, b) => b[1] - a[1]).slice(0, 8);
+
+try {
+chartTerritoryInstance = renderStatsChart('chartTerritory', sortedTerritory, chartTerritoryInstance, 'chart_wrapper_territory', '案件数', 'rgba(59, 130, 246, 0.8)');
+chartBehaviorInstance = renderStatsChart('chartBehavior', sortedBehavior, chartBehaviorInstance, 'chart_wrapper_behavior', '违法次数', 'rgba(16, 185, 129, 0.8)');
+
+document.getElementById('chart_container_territory').classList.remove('hidden');
+document.getElementById('chart_container_behavior').classList.remove('hidden');
+} catch (e) {
+errorMsgEl.classList.remove('hidden', 'text-blue-500');
+errorMsgEl.classList.add('text-red-600');
+errorMsgEl.innerHTML = ` 图表渲染失败 (请检查数据): ${e.message}`;
+console.error("Chart Rendering Error:", e);
+}
+}
+
+function renderStatsChart(id, dataEntries, instance, wrapperId, label, color) {
+if (instance) instance.destroy();
+
+const canvasWrapper = document.getElementById(wrapperId);
+const newCanvas = document.createElement('canvas');
+newCanvas.id = id;
+canvasWrapper.innerHTML = '';
+canvasWrapper.appendChild(newCanvas);
+
+const ctx = newCanvas.getContext('2d');
+
+return new Chart(ctx, {
+type: 'bar',
+data: {
+labels: dataEntries.map(d => d[0]),
+datasets: [{
+label: label,
+data: dataEntries.map(d => d[1]),
+backgroundColor: color,
+borderRadius: 4,
+barThickness: 20
+}]
+},
+options: {
+indexAxis: 'y',
+responsive: true,
+maintainAspectRatio: false,
+plugins: { legend: { display: false } },
+scales: {
+x: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { display: false } },
+y: { grid: { display: false } }
+}
+}
+});
+}
+
+function exportToExcel() {
+if (!cachedData.length) {
+alert("请先在'统计分析'中查询并加载数据，才能导出！");
+return;
+}
+
+let csv = "\uFEFF工单号,执法时间,属地,工程项目,检查人员,违法行为,移送部门,拟处罚金\n";
+cachedData.forEach(row => {
+const time = new Date(row.enforcement_time).toLocaleString('zh-CN', { hour12: false });
+const behaviors = row.illegal_behaviors ? `"${row.illegal_behaviors.join(';')}"` : "";
+const depts = row.transfer_dept ? `"${row.transfer_dept.join(';')}"` : "";
+const fine = row.proposed_fine || 0;
+
+csv += `${row.id},${time},${row.territory},"${row.project_name}",${row.inspector_name || ''},${behaviors},${depts},${fine}\n`;
+});
+
+const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+const url = URL.createObjectURL(blob);
+const link = document.createElement("a");
+link.href = url;
+link.download = `执法数据导出_${new Date().toISOString().slice(0,10)}.csv`;
+link.click();
+}
+</script>
+</body>
+</html>
